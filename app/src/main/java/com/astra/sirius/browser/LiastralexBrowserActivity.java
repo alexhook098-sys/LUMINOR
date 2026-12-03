@@ -647,15 +647,15 @@ public final class LiastralexBrowserActivity extends Activity {
         // Pause every tab while the browser is not visible to reduce background work.
         for (WebView web : tabs) {
             web.onPause();
+            web.pauseTimers();
         }
-        WebView.pauseTimers();
         super.onPause();
     }
 
     @Override protected void onResume() {
         super.onResume();
-        WebView.resumeTimers();
         for (WebView web : tabs) {
+            web.resumeTimers();
             web.onResume();
         }
     }
