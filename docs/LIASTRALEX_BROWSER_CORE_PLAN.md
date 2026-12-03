@@ -29,6 +29,10 @@ Repository documentation and source currently establish:
 
 Therefore, the current LUMINOR Android bridge is **not yet** a full embedded browser implementation. The Android WebView runtime must be added deliberately.
 
+## Web Tools extension
+
+The product-level design for adding websites as in-app tools is documented in [`LIASTRALEX_WEB_TOOLS_ARCHITECTURE.md`](LIASTRALEX_WEB_TOOLS_ARCHITECTURE.md). Keep the browser core site-neutral; installable website tools must be descriptors plus narrowly scoped, reviewed adapters. Chat/task integration must use typed, permission-checked commands rather than arbitrary page JavaScript.
+
 ## Target architecture
 
 ```text
