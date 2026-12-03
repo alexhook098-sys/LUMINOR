@@ -1,6 +1,7 @@
 package com.astra.sirius.browser;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.Context;
 import android.content.Intent;
@@ -10,6 +11,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.inputmethod.InputMethodManager;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -25,6 +27,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.Dialog;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -54,12 +57,14 @@ public final class LiastralexBrowserActivity extends Activity {
     private TextView title;
     private LinearLayout tabStrip;
     private FrameLayout webContainer;
+    private WebToolCatalog toolCatalog;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(10, 12, 22));
         getWindow().setNavigationBarColor(Color.rgb(10, 12, 22));
         CookieManager.getInstance().setAcceptCookie(true);
+        toolCatalog = new WebToolCatalog(this);
         buildInterface();
 
         if (state != null && state.getInt("tabCount", 0) > 0) {
@@ -139,9 +144,13 @@ public final class LiastralexBrowserActivity extends Activity {
         LinearLayout tabRow = new LinearLayout(this);
         tabRow.setGravity(Gravity.CENTER_VERTICAL);
         tabRow.addView(scroll, new LinearLayout.LayoutParams(0, dp(44), 1));
+        Button tools = button("TOOLS");
+        tools.setTextSize(11);
+        tools.setOnClickListener(v -> showToolsDialog());
+        tabRow.addView(tools, new LinearLayout.LayoutParams(dp(66), dp(40)));
         Button add = button("+");
         add.setOnClickListener(v -> addTab(null));
-        tabRow.addView(add, new LinearLayout.LayoutParams(dp(44), dp(40)));
+        tabRow.addView(add, new LinearLayout.LayoutParams(dp(40), dp(40)));
         root.addView(tabRow);
 
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
@@ -171,6 +180,92 @@ public final class LiastralexBrowserActivity extends Activity {
         controls.addView(closeTab, new LinearLayout.LayoutParams(0, dp(46), 1));
         root.addView(controls);
         setContentView(root);
+    }
+
+    private void showToolsDialog() {
+        ArrayList<WebToolCatalog.Tool> tools = toolCatalog.getAll();
+        CharSequence[] labels = new CharSequence[tools.size()];
+        for (int i = 0; i < tools.size(); i++) labels[i] = tools.get(i).toString();
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+            .setTitle("Инструменты LIASTRALEX");
+        if (labels.length > 0) {
+            builder.setItems(labels, (dialog, which) -> {
+                WebToolCatalog.Tool selected = tools.get(which);
+                addTab(selected.url);
+            });
+        } else {
+            builder.setMessage("Здесь будут сайты, которые ты добавишь как инструменты.");
+        }
+        builder.setPositiveButton("Добавить сайт", (dialog, which) -> showAddToolDialog());
+        if (!tools.isEmpty()) {
+            builder.setNeutralButton("Управление", (dialog, which) -> showRemoveToolDialog());
+        }
+        builder.setNegativeButton("Закрыть", null);
+        builder.show();
+    }
+
+    private void showAddToolDialog() {
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20), dp(8), dp(20), 0);
+        EditText nameInput = new EditText(this);
+        nameInput.setSingleLine(true);
+        nameInput.setHint("Название инструмента");
+        form.addView(nameInput, new LinearLayout.LayoutParams(-1, dp(52)));
+        EditText urlInput = new EditText(this);
+        urlInput.setSingleLine(true);
+        urlInput.setHint("https://example.com");
+        urlInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT |
+            android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        WebView web = current();
+        if (web != null && web.getUrl() != null && web.getUrl().startsWith("https://")) {
+            urlInput.setText(web.getUrl());
+        }
+        form.addView(urlInput, new LinearLayout.LayoutParams(-1, dp(52)));
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle("Добавить Web Tool")
+            .setMessage("Сохраняется адрес сайта. Авторизация и доступность функций зависят от самого сайта.")
+            .setView(form)
+            .setPositiveButton("Сохранить", null)
+            .setNegativeButton("Отмена", null)
+            .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            .setOnClickListener(v -> {
+                String name = nameInput.getText().toString();
+                String url = urlInput.getText().toString();
+                if (toolCatalog.add(name, url)) {
+                    Toast.makeText(this, "Инструмент добавлен", Toast.LENGTH_SHORT).show();
+                    dialog.dismiss();
+                } else {
+                    Toast.makeText(this, "Проверь название и HTTPS-адрес. Дубликаты не добавляются.", Toast.LENGTH_LONG).show();
+                }
+            }));
+        dialog.show();
+    }
+
+    private void showRemoveToolDialog() {
+        ArrayList<WebToolCatalog.Tool> tools = toolCatalog.getAll();
+        CharSequence[] labels = new CharSequence[tools.size()];
+        for (int i = 0; i < tools.size(); i++) labels[i] = tools.get(i).toString();
+        new AlertDialog.Builder(this)
+            .setTitle("Удалить инструмент")
+            .setItems(labels, (dialog, which) -> {
+                WebToolCatalog.Tool selected = tools.get(which);
+                new AlertDialog.Builder(this)
+                    .setTitle("Удалить «" + selected.name + "»?")
+                    .setMessage("Сайт будет удалён из каталога. Данные аккаунта на сайте не затрагиваются.")
+                    .setPositiveButton("Удалить", (d, w) -> {
+                        if (toolCatalog.remove(selected.id)) {
+                            Toast.makeText(this, "Инструмент удалён", Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .setNegativeButton("Отмена", null)
+                    .show();
+            })
+            .setNegativeButton("Назад", null)
+            .show();
     }
 
     private Button button(String label) {
