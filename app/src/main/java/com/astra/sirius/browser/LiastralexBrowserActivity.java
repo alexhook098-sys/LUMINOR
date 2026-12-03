@@ -248,25 +248,120 @@ public final class LiastralexBrowserActivity extends Activity {
 
     private void showToolsDialog() {
         ArrayList<WebToolCatalog.Tool> tools = toolCatalog.getAll();
-        CharSequence[] labels = new CharSequence[tools.size()];
-        for (int i = 0; i < tools.size(); i++) labels[i] = tools.get(i).toString();
+        final int panel = Color.rgb(17, 23, 42);
+        final int muted = Color.rgb(145, 158, 190);
+        final int accent = Color.rgb(160, 143, 255);
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this)
-            .setTitle("Инструменты LIASTRALEX");
-        if (labels.length > 0) {
-            builder.setItems(labels, (dialog, which) -> {
-                WebToolCatalog.Tool selected = tools.get(which);
-                addTab(selected.url);
-            });
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(18), dp(8), dp(18), dp(8));
+        content.setBackgroundColor(Color.rgb(9, 13, 25));
+
+        TextView intro = new TextView(this);
+        intro.setText("ТВОИ ЦИФРОВЫЕ ИНСТРУМЕНТЫ");
+        intro.setTextColor(accent);
+        intro.setTextSize(9);
+        intro.setLetterSpacing(0.14f);
+        intro.setPadding(dp(2), dp(4), dp(2), dp(10));
+        content.addView(intro);
+
+        TextView description = new TextView(this);
+        description.setText("Собери собственное пространство сайтов и сервисов. Выбирай инструмент — он откроется в новой вкладке.");
+        description.setTextColor(muted);
+        description.setTextSize(12);
+        description.setPadding(dp(2), 0, dp(2), dp(14));
+        content.addView(description);
+
+        if (tools.isEmpty()) {
+            LinearLayout empty = new LinearLayout(this);
+            empty.setOrientation(LinearLayout.VERTICAL);
+            empty.setGravity(Gravity.CENTER);
+            empty.setPadding(dp(16), dp(24), dp(16), dp(24));
+            empty.setBackground(rounded(panel, Color.rgb(45, 52, 80), 18));
+            TextView symbol = new TextView(this);
+            symbol.setText("✧");
+            symbol.setTextColor(accent);
+            symbol.setTextSize(32);
+            symbol.setGravity(Gravity.CENTER);
+            empty.addView(symbol);
+            TextView emptyTitle = new TextView(this);
+            emptyTitle.setText("Здесь пока тихо");
+            emptyTitle.setTextColor(Color.WHITE);
+            emptyTitle.setTextSize(15);
+            emptyTitle.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            emptyTitle.setGravity(Gravity.CENTER);
+            emptyTitle.setPadding(0, dp(6), 0, dp(4));
+            empty.addView(emptyTitle);
+            TextView emptyText = new TextView(this);
+            emptyText.setText("Добавь первый сайт — и он появится в твоей личной коллекции.");
+            emptyText.setTextColor(muted);
+            emptyText.setTextSize(11);
+            emptyText.setGravity(Gravity.CENTER);
+            empty.addView(emptyText);
+            content.addView(empty);
         } else {
-            builder.setMessage("Здесь будут сайты, которые ты добавишь как инструменты.");
+            for (int i = 0; i < tools.size(); i++) {
+                final WebToolCatalog.Tool tool = tools.get(i);
+                LinearLayout item = new LinearLayout(this);
+                item.setGravity(Gravity.CENTER_VERTICAL);
+                item.setPadding(dp(12), dp(8), dp(10), dp(8));
+                item.setBackground(rounded(panel, Color.rgb(43, 51, 79), 16));
+
+                TextView emblem = new TextView(this);
+                emblem.setText("✧");
+                emblem.setTextColor(accent);
+                emblem.setTextSize(21);
+                emblem.setGravity(Gravity.CENTER);
+                item.addView(emblem, new LinearLayout.LayoutParams(dp(38), dp(42)));
+
+                LinearLayout labels = new LinearLayout(this);
+                labels.setOrientation(LinearLayout.VERTICAL);
+                TextView name = new TextView(this);
+                name.setText(tool.name);
+                name.setTextColor(Color.WHITE);
+                name.setTextSize(13);
+                name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                name.setMaxLines(1);
+                labels.addView(name);
+                TextView host = new TextView(this);
+                host.setText(tool.host);
+                host.setTextColor(muted);
+                host.setTextSize(10);
+                host.setMaxLines(1);
+                labels.addView(host);
+                LinearLayout.LayoutParams labelsParams = new LinearLayout.LayoutParams(0, -2, 1);
+                labelsParams.leftMargin = dp(8);
+                item.addView(labels, labelsParams);
+
+                TextView open = new TextView(this);
+                open.setText("ОТКРЫТЬ  ›");
+                open.setTextColor(Color.rgb(196, 187, 255));
+                open.setTextSize(9);
+                open.setLetterSpacing(0.04f);
+                item.addView(open);
+                item.setOnClickListener(v -> {
+                    addTab(tool.url);
+                    // The dialog is dismissed by the item action.
+                });
+                LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(-1, dp(62));
+                if (i > 0) itemParams.topMargin = dp(8);
+                content.addView(item, itemParams);
+            }
         }
-        builder.setPositiveButton("Добавить сайт", (dialog, which) -> showAddToolDialog());
-        if (!tools.isEmpty()) {
-            builder.setNeutralButton("Управление", (dialog, which) -> showRemoveToolDialog());
-        }
-        builder.setNegativeButton("Закрыть", null);
-        builder.show();
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle("✦  Пространство LIASTRALEX")
+            .setView(content)
+            .setPositiveButton("＋  Добавить сайт", (d, w) -> showAddToolDialog())
+            .setNeutralButton(tools.isEmpty() ? "Готово" : "Управление", tools.isEmpty() ? null :
+                (d, w) -> showRemoveToolDialog())
+            .setNegativeButton("Закрыть", null)
+            .create();
+        dialog.show();
+        dialog.getWindow().setBackgroundDrawable(rounded(Color.rgb(9, 13, 25), Color.rgb(63, 57, 105), 22));
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(Color.rgb(190, 178, 255));
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(muted);
+        if (!tools.isEmpty()) dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setTextColor(accent);
     }
 
     private void showAddToolDialog() {
@@ -314,18 +409,18 @@ public final class LiastralexBrowserActivity extends Activity {
         CharSequence[] labels = new CharSequence[tools.size()];
         for (int i = 0; i < tools.size(); i++) labels[i] = tools.get(i).toString();
         new AlertDialog.Builder(this)
-            .setTitle("Удалить инструмент")
+            .setTitle("Управление инструментами")
             .setItems(labels, (dialog, which) -> {
                 WebToolCatalog.Tool selected = tools.get(which);
                 new AlertDialog.Builder(this)
                     .setTitle("Удалить «" + selected.name + "»?")
-                    .setMessage("Сайт будет удалён из каталога. Данные аккаунта на сайте не затрагиваются.")
+                    .setMessage("Сайт исчезнет из каталога. Данные аккаунта на самом сайте не затрагиваются.")
                     .setPositiveButton("Удалить", (d, w) -> {
                         if (toolCatalog.remove(selected.id)) {
                             Toast.makeText(this, "Инструмент удалён", Toast.LENGTH_SHORT).show();
                         }
                     })
-                    .setNegativeButton("Отмена", null)
+                    .setNegativeButton("Оставить", null)
                     .show();
             })
             .setNegativeButton("Назад", null)
