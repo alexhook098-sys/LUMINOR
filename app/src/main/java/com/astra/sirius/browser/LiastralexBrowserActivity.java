@@ -85,46 +85,80 @@ public final class LiastralexBrowserActivity extends Activity {
     }
 
     private void buildInterface() {
+        final int bg = Color.rgb(7, 10, 20);
+        final int panel = Color.rgb(17, 23, 42);
+        final int accent = Color.rgb(133, 112, 255);
+        final int muted = Color.rgb(145, 158, 190);
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.rgb(10, 12, 22));
-        root.setPadding(dp(10), dp(8), dp(10), 0);
+        root.setBackgroundColor(bg);
+        root.setPadding(dp(14), dp(12), dp(14), dp(8));
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(2), dp(2), dp(2), dp(10));
+
+        LinearLayout brandStack = new LinearLayout(this);
+        brandStack.setOrientation(LinearLayout.VERTICAL);
         TextView brand = new TextView(this);
         brand.setText("✦  LIASTRALEX");
         brand.setTextColor(Color.WHITE);
-        brand.setTextSize(17);
-        header.addView(brand, new LinearLayout.LayoutParams(0, dp(40), 1));
+        brand.setTextSize(18);
+        brand.setLetterSpacing(0.08f);
+        brand.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        brandStack.addView(brand);
+        TextView subtitle = new TextView(this);
+        subtitle.setText("ПРОСТРАНСТВО ИНСТРУМЕНТОВ");
+        subtitle.setTextColor(muted);
+        subtitle.setTextSize(9);
+        subtitle.setLetterSpacing(0.16f);
+        brandStack.addView(subtitle);
+        header.addView(brandStack, new LinearLayout.LayoutParams(0, -2, 1));
+
         title = new TextView(this);
-        title.setText("Браузер");
-        title.setTextColor(Color.LTGRAY);
+        title.setText("Готова исследовать");
+        title.setTextColor(Color.rgb(196, 190, 255));
         title.setTextSize(11);
+        title.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
         title.setMaxLines(1);
-        header.addView(title, new LinearLayout.LayoutParams(0, dp(40), 1));
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1));
         Button close = button("×");
+        close.setTextSize(20);
+        close.setBackground(rounded(Color.rgb(27, 32, 53), Color.rgb(48, 55, 84), 18));
         close.setOnClickListener(v -> finish());
-        header.addView(close, new LinearLayout.LayoutParams(dp(42), dp(40)));
+        header.addView(close, new LinearLayout.LayoutParams(dp(42), dp(42)));
         root.addView(header);
 
-        LinearLayout addressRow = new LinearLayout(this);
-        addressRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout addressCard = new LinearLayout(this);
+        addressCard.setGravity(Gravity.CENTER_VERTICAL);
+        addressCard.setPadding(dp(8), dp(5), dp(6), dp(5));
+        addressCard.setBackground(rounded(panel, Color.rgb(42, 50, 78), 18));
+
+        TextView secure = new TextView(this);
+        secure.setText("◈");
+        secure.setTextColor(Color.rgb(142, 126, 255));
+        secure.setTextSize(19);
+        secure.setGravity(Gravity.CENTER);
+        addressCard.addView(secure, new LinearLayout.LayoutParams(dp(32), dp(42)));
+
         address = new EditText(this);
         address.setSingleLine(true);
         address.setTextColor(Color.WHITE);
-        address.setHintTextColor(Color.LTGRAY);
+        address.setHintTextColor(muted);
         address.setHint("Адрес или поисковый запрос");
-        address.setTextSize(14);
+        address.setTextSize(13);
         address.setSelectAllOnFocus(true);
         address.setImeOptions(EditorInfo.IME_ACTION_GO);
-        address.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(90, 105, 145)));
-        address.setPadding(dp(10), 0, dp(8), 0);
-        addressRow.addView(address, new LinearLayout.LayoutParams(0, dp(44), 1));
-        Button go = button("GO");
+        address.setBackgroundColor(Color.TRANSPARENT);
+        address.setPadding(dp(4), 0, dp(4), 0);
+        addressCard.addView(address, new LinearLayout.LayoutParams(0, dp(44), 1));
+        Button go = button("→");
+        go.setTextSize(19);
+        go.setBackground(rounded(accent, accent, 14));
         go.setOnClickListener(v -> submitAddress());
-        addressRow.addView(go, new LinearLayout.LayoutParams(dp(52), dp(42)));
-        root.addView(addressRow);
+        addressCard.addView(go, new LinearLayout.LayoutParams(dp(46), dp(42)));
+        root.addView(addressCard);
 
         address.setOnEditorActionListener((v, action, event) -> {
             if (action == EditorInfo.IME_ACTION_GO ||
@@ -135,48 +169,79 @@ public final class LiastralexBrowserActivity extends Activity {
             return false;
         });
 
+        LinearLayout sectionHead = new LinearLayout(this);
+        sectionHead.setGravity(Gravity.CENTER_VERTICAL);
+        sectionHead.setPadding(dp(2), dp(13), dp(2), dp(5));
+        TextView tabsLabel = new TextView(this);
+        tabsLabel.setText("ОТКРЫТЫЕ ВКЛАДКИ");
+        tabsLabel.setTextColor(muted);
+        tabsLabel.setTextSize(9);
+        tabsLabel.setLetterSpacing(0.14f);
+        sectionHead.addView(tabsLabel, new LinearLayout.LayoutParams(0, dp(28), 1));
+        TextView tabCount = new TextView(this);
+        tabCount.setText("до " + MAX_TABS);
+        tabCount.setTextColor(muted);
+        tabCount.setTextSize(10);
+        sectionHead.addView(tabCount);
+        root.addView(sectionHead);
+
         HorizontalScrollView scroll = new HorizontalScrollView(this);
         scroll.setHorizontalScrollBarEnabled(false);
         tabStrip = new LinearLayout(this);
         tabStrip.setGravity(Gravity.CENTER_VERTICAL);
+        tabStrip.setPadding(0, 0, dp(4), 0);
         scroll.addView(tabStrip);
         LinearLayout tabRow = new LinearLayout(this);
         tabRow.setGravity(Gravity.CENTER_VERTICAL);
-        tabRow.addView(scroll, new LinearLayout.LayoutParams(0, dp(44), 1));
-        Button tools = button("TOOLS");
-        tools.setTextSize(11);
+        tabRow.addView(scroll, new LinearLayout.LayoutParams(0, dp(48), 1));
+        Button tools = button("✧  TOOLS");
+        tools.setTextSize(10);
+        tools.setTextColor(Color.rgb(211, 205, 255));
+        tools.setBackground(rounded(Color.rgb(36, 31, 69), Color.rgb(91, 76, 153), 14));
         tools.setOnClickListener(v -> showToolsDialog());
-        tabRow.addView(tools, new LinearLayout.LayoutParams(dp(66), dp(40)));
+        tabRow.addView(tools, new LinearLayout.LayoutParams(dp(88), dp(40)));
         Button add = button("+");
+        add.setTextSize(19);
+        add.setBackground(rounded(Color.rgb(27, 34, 57), Color.rgb(56, 66, 100), 14));
         add.setOnClickListener(v -> addTab(null));
-        tabRow.addView(add, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        LinearLayout.LayoutParams addParams = new LinearLayout.LayoutParams(dp(40), dp(40));
+        addParams.leftMargin = dp(6);
+        tabRow.addView(add, addParams);
         root.addView(tabRow);
 
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);
+        progress.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
+        progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(30, 35, 57)));
         progress.setVisibility(View.GONE);
         root.addView(progress, new LinearLayout.LayoutParams(-1, dp(3)));
 
         webContainer = new FrameLayout(this);
+        webContainer.setBackground(rounded(Color.rgb(11, 15, 28), Color.rgb(28, 35, 57), 18));
         root.addView(webContainer, new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout controls = new LinearLayout(this);
         controls.setGravity(Gravity.CENTER);
-        Button back = button("‹");
-        back.setOnClickListener(v -> { WebView w = current(); if (w != null && w.canGoBack()) w.goBack(); });
-        Button forward = button("›");
-        forward.setOnClickListener(v -> { WebView w = current(); if (w != null && w.canGoForward()) w.goForward(); });
-        Button refresh = button("↻");
-        refresh.setOnClickListener(v -> { WebView w = current(); if (w != null) w.reload(); });
-        Button home = button("⌂");
-        home.setOnClickListener(v -> navigate("https://www.google.com/"));
-        Button closeTab = button("−");
-        closeTab.setOnClickListener(v -> closeCurrentTab());
-        controls.addView(back, new LinearLayout.LayoutParams(0, dp(46), 1));
-        controls.addView(forward, new LinearLayout.LayoutParams(0, dp(46), 1));
-        controls.addView(refresh, new LinearLayout.LayoutParams(0, dp(46), 1));
-        controls.addView(home, new LinearLayout.LayoutParams(0, dp(46), 1));
-        controls.addView(closeTab, new LinearLayout.LayoutParams(0, dp(46), 1));
+        controls.setPadding(0, dp(9), 0, dp(3));
+        String[] symbols = {"‹", "›", "↻", "⌂", "−"};
+        for (int i = 0; i < symbols.length; i++) {
+            final int action = i;
+            Button control = button(symbols[i]);
+            control.setTextSize(i == 2 ? 21 : 20);
+            control.setBackground(rounded(i == 2 ? Color.rgb(43, 36, 82) : panel,
+                i == 2 ? Color.rgb(91, 76, 153) : Color.rgb(39, 47, 72), 15));
+            control.setOnClickListener(v -> {
+                WebView w = current();
+                if (action == 0 && w != null && w.canGoBack()) w.goBack();
+                else if (action == 1 && w != null && w.canGoForward()) w.goForward();
+                else if (action == 2 && w != null) w.reload();
+                else if (action == 3) navigate("https://www.google.com/");
+                else if (action == 4) closeCurrentTab();
+            });
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(46), 1);
+            if (i > 0) p.leftMargin = dp(6);
+            controls.addView(control, p);
+        }
         root.addView(controls);
         setContentView(root);
     }
@@ -274,9 +339,19 @@ public final class LiastralexBrowserActivity extends Activity {
         b.setTextSize(13);
         b.setAllCaps(false);
         b.setMinWidth(0);
+        b.setMinimumHeight(0);
         b.setPadding(dp(4), 0, dp(4), 0);
-        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(31, 39, 64)));
+        b.setStateListAnimator(null);
+        b.setBackground(rounded(Color.rgb(27, 34, 57), Color.rgb(48, 58, 88), 14));
         return b;
+    }
+
+    private android.graphics.drawable.GradientDrawable rounded(int fill, int stroke, int radiusDp) {
+        android.graphics.drawable.GradientDrawable drawable = new android.graphics.drawable.GradientDrawable();
+        drawable.setColor(fill);
+        drawable.setCornerRadius(dp(radiusDp));
+        drawable.setStroke(dp(1), stroke);
+        return drawable;
     }
 
     private WebView createWebView() {
@@ -404,7 +479,11 @@ public final class LiastralexBrowserActivity extends Activity {
             final int index = i;
             String label = tabTitles.get(i);
             if (label.length() > 13) label = label.substring(0, 12) + "…";
-            Button tab = button((i == activeTab ? "● " : "") + label);
+            Button tab = button((i == activeTab ? "✦  " : "○  ") + label);
+            tab.setTextSize(10);
+            tab.setTextColor(i == activeTab ? Color.rgb(220, 215, 255) : Color.rgb(155, 166, 193));
+            tab.setBackground(rounded(i == activeTab ? Color.rgb(43, 36, 82) : Color.rgb(18, 24, 42),
+                i == activeTab ? Color.rgb(112, 94, 190) : Color.rgb(39, 47, 72), 13));
             tab.setOnClickListener(v -> showTab(index));
             tabStrip.addView(tab, new LinearLayout.LayoutParams(dp(112), dp(38)));
         }
