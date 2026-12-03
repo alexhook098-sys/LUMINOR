@@ -74,6 +74,12 @@ public final class LiastralexBrowserActivity extends Activity {
         brand.setTextSize(17);
         brand.setPadding(dp(4), dp(6), dp(10), dp(8));
         header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+        title = new TextView(this);
+        title.setText("Браузер");
+        title.setTextColor(Color.LTGRAY);
+        title.setTextSize(11);
+        title.setMaxLines(1);
+        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
 
         Button close = button("×");
         close.setOnClickListener(v -> finish());
