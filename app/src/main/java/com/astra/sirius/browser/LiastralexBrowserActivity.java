@@ -5,9 +5,10 @@ import android.app.DownloadManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Bitmap;
 import android.net.Uri;
-import android.os.Bundle;
 import android.os.Build;
+import android.os.Bundle;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -25,6 +26,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -32,32 +35,48 @@ import android.widget.Toast;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Locale;
 
 /**
- * Site-neutral embedded browser MVP for LIASTRALEX.
- * No service-specific adapters or remote JavaScript bridge are exposed.
+ * Site-neutral embedded browser with basic in-memory tabs.
+ * Tabs currently share the Android WebView cookie/storage profile.
+ * No remote JavaScript bridge or site-specific adapters are exposed.
  */
 public final class LiastralexBrowserActivity extends Activity {
-    private WebView web;
+    private static final int MAX_TABS = 8;
+    private final ArrayList<WebView> tabs = new ArrayList<>();
+    private final ArrayList<String> tabTitles = new ArrayList<>();
+    private int activeTab = -1;
+
     private EditText address;
     private ProgressBar progress;
     private TextView title;
+    private LinearLayout tabStrip;
+    private FrameLayout webContainer;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(10, 12, 22));
         getWindow().setNavigationBarColor(Color.rgb(10, 12, 22));
+        CookieManager.getInstance().setAcceptCookie(true);
         buildInterface();
-        configureWebView();
 
-        String initial = getIntent().getStringExtra("url");
-        if (state != null) {
-            web.restoreState(state);
-        } else if (initial != null && !initial.trim().isEmpty()) {
-            navigate(initial);
+        if (state != null && state.getInt("tabCount", 0) > 0) {
+            int count = Math.min(MAX_TABS, state.getInt("tabCount", 0));
+            for (int i = 0; i < count; i++) {
+                WebView view = createWebView();
+                Bundle saved = state.getBundle("tab_" + i);
+                if (saved != null) view.restoreState(saved);
+                tabs.add(view);
+                tabTitles.add(saved == null ? "Новая вкладка" : saved.getString("title", "Вкладка"));
+                webContainer.addView(view, new FrameLayout.LayoutParams(-1, -1));
+                view.setVisibility(View.GONE);
+            }
+            int selected = state.getInt("activeTab", 0);
+            showTab(Math.max(0, Math.min(selected, tabs.size() - 1)));
         } else {
-            navigate("https://www.google.com/");
+            addTab(getIntent().getStringExtra("url"));
         }
     }
 
@@ -65,7 +84,7 @@ public final class LiastralexBrowserActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.rgb(10, 12, 22));
-        root.setPadding(dp(12), dp(10), dp(12), 0);
+        root.setPadding(dp(10), dp(8), dp(10), 0);
 
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -73,62 +92,35 @@ public final class LiastralexBrowserActivity extends Activity {
         brand.setText("✦  LIASTRALEX");
         brand.setTextColor(Color.WHITE);
         brand.setTextSize(17);
-        brand.setPadding(dp(4), dp(6), dp(10), dp(8));
-        header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+        header.addView(brand, new LinearLayout.LayoutParams(0, dp(40), 1));
         title = new TextView(this);
         title.setText("Браузер");
         title.setTextColor(Color.LTGRAY);
         title.setTextSize(11);
         title.setMaxLines(1);
-        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(40), 1));
         Button close = button("×");
         close.setOnClickListener(v -> finish());
-        header.addView(close, new LinearLayout.LayoutParams(dp(44), dp(42)));
+        header.addView(close, new LinearLayout.LayoutParams(dp(42), dp(40)));
         root.addView(header);
 
-        LinearLayout bar = new LinearLayout(this);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout addressRow = new LinearLayout(this);
+        addressRow.setGravity(Gravity.CENTER_VERTICAL);
         address = new EditText(this);
         address.setSingleLine(true);
         address.setTextColor(Color.WHITE);
         address.setHintTextColor(Color.LTGRAY);
-        address.setHint("Введите адрес или поисковый запрос");
+        address.setHint("Адрес или поисковый запрос");
         address.setTextSize(14);
         address.setSelectAllOnFocus(true);
         address.setImeOptions(EditorInfo.IME_ACTION_GO);
         address.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(90, 105, 145)));
         address.setPadding(dp(10), 0, dp(8), 0);
-        bar.addView(address, new LinearLayout.LayoutParams(0, dp(46), 1));
+        addressRow.addView(address, new LinearLayout.LayoutParams(0, dp(44), 1));
         Button go = button("GO");
         go.setOnClickListener(v -> submitAddress());
-        bar.addView(go, new LinearLayout.LayoutParams(dp(54), dp(44)));
-        root.addView(bar);
-
-        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progress.setMax(100);
-        progress.setVisibility(View.GONE);
-        root.addView(progress, new LinearLayout.LayoutParams(-1, dp(3)));
-
-        web = new WebView(this);
-        root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
-
-        LinearLayout controls = new LinearLayout(this);
-        controls.setGravity(Gravity.CENTER);
-        Button back = button("‹");
-        back.setOnClickListener(v -> { if (web.canGoBack()) web.goBack(); });
-        Button forward = button("›");
-        forward.setOnClickListener(v -> { if (web.canGoForward()) web.goForward(); });
-        Button refresh = button("↻");
-        refresh.setOnClickListener(v -> web.reload());
-        Button home = button("⌂");
-        home.setOnClickListener(v -> navigate("https://www.google.com/"));
-        controls.addView(back, new LinearLayout.LayoutParams(0, dp(48), 1));
-        controls.addView(forward, new LinearLayout.LayoutParams(0, dp(48), 1));
-        controls.addView(refresh, new LinearLayout.LayoutParams(0, dp(48), 1));
-        controls.addView(home, new LinearLayout.LayoutParams(0, dp(48), 1));
-        root.addView(controls);
-        setContentView(root);
+        addressRow.addView(go, new LinearLayout.LayoutParams(dp(52), dp(42)));
+        root.addView(addressRow);
 
         address.setOnEditorActionListener((v, action, event) -> {
             if (action == EditorInfo.IME_ACTION_GO ||
@@ -138,19 +130,63 @@ public final class LiastralexBrowserActivity extends Activity {
             }
             return false;
         });
+
+        HorizontalScrollView scroll = new HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
+        tabStrip = new LinearLayout(this);
+        tabStrip.setGravity(Gravity.CENTER_VERTICAL);
+        scroll.addView(tabStrip);
+        LinearLayout tabRow = new LinearLayout(this);
+        tabRow.setGravity(Gravity.CENTER_VERTICAL);
+        tabRow.addView(scroll, new LinearLayout.LayoutParams(0, dp(44), 1));
+        Button add = button("+");
+        add.setOnClickListener(v -> addTab(null));
+        tabRow.addView(add, new LinearLayout.LayoutParams(dp(44), dp(40)));
+        root.addView(tabRow);
+
+        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(100);
+        progress.setVisibility(View.GONE);
+        root.addView(progress, new LinearLayout.LayoutParams(-1, dp(3)));
+
+        webContainer = new FrameLayout(this);
+        root.addView(webContainer, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        LinearLayout controls = new LinearLayout(this);
+        controls.setGravity(Gravity.CENTER);
+        Button back = button("‹");
+        back.setOnClickListener(v -> { WebView w = current(); if (w != null && w.canGoBack()) w.goBack(); });
+        Button forward = button("›");
+        forward.setOnClickListener(v -> { WebView w = current(); if (w != null && w.canGoForward()) w.goForward(); });
+        Button refresh = button("↻");
+        refresh.setOnClickListener(v -> { WebView w = current(); if (w != null) w.reload(); });
+        Button home = button("⌂");
+        home.setOnClickListener(v -> navigate("https://www.google.com/"));
+        Button closeTab = button("−");
+        closeTab.setOnClickListener(v -> closeCurrentTab());
+        controls.addView(back, new LinearLayout.LayoutParams(0, dp(46), 1));
+        controls.addView(forward, new LinearLayout.LayoutParams(0, dp(46), 1));
+        controls.addView(refresh, new LinearLayout.LayoutParams(0, dp(46), 1));
+        controls.addView(home, new LinearLayout.LayoutParams(0, dp(46), 1));
+        controls.addView(closeTab, new LinearLayout.LayoutParams(0, dp(46), 1));
+        root.addView(controls);
+        setContentView(root);
     }
 
     private Button button(String label) {
         Button b = new Button(this);
         b.setText(label);
         b.setTextColor(Color.WHITE);
-        b.setTextSize(14);
+        b.setTextSize(13);
         b.setAllCaps(false);
+        b.setMinWidth(0);
+        b.setPadding(dp(4), 0, dp(4), 0);
         b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(31, 39, 64)));
         return b;
     }
 
-    private void configureWebView() {
+    private WebView createWebView() {
+        WebView web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -161,7 +197,6 @@ public final class LiastralexBrowserActivity extends Activity {
         s.setSupportMultipleWindows(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) s.setSafeBrowsingEnabled(true);
-        CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
 
         web.setWebViewClient(new WebViewClient() {
@@ -172,25 +207,31 @@ public final class LiastralexBrowserActivity extends Activity {
                 openExternal(uri);
                 return true;
             }
-
-            @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
-                address.setText(url);
-                progress.setVisibility(View.VISIBLE);
-                title.setText("Загрузка страницы…");
+            @Override public void onPageStarted(WebView view, String url, Bitmap icon) {
+                if (view == current()) {
+                    address.setText(url);
+                    progress.setVisibility(View.VISIBLE);
+                    title.setText("Загрузка страницы…");
+                }
             }
-
             @Override public void onPageFinished(WebView view, String url) {
-                address.setText(url);
-                title.setText(view.getTitle() == null ? "Браузер" : view.getTitle());
-                progress.setVisibility(View.GONE);
+                int index = tabs.indexOf(view);
+                if (index >= 0) {
+                    String pageTitle = view.getTitle();
+                    tabTitles.set(index, pageTitle == null || pageTitle.isEmpty() ? hostOf(url) : pageTitle);
+                    refreshTabs();
+                }
+                if (view == current()) {
+                    address.setText(url);
+                    title.setText(view.getTitle() == null ? "Браузер" : view.getTitle());
+                    progress.setVisibility(View.GONE);
+                }
             }
-
             @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
                 handler.cancel();
                 Toast.makeText(LiastralexBrowserActivity.this,
                     "Соединение не прошло проверку безопасности", Toast.LENGTH_LONG).show();
             }
-
             @Override public void onSafeBrowsingHit(WebView view, WebResourceRequest request,
                     int threatType, SafeBrowsingResponse callback) {
                 callback.backToSafety(true);
@@ -198,11 +239,18 @@ public final class LiastralexBrowserActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onProgressChanged(WebView view, int value) {
-                progress.setProgress(value);
-                progress.setVisibility(value >= 100 ? View.GONE : View.VISIBLE);
+                if (view == current()) {
+                    progress.setProgress(value);
+                    progress.setVisibility(value >= 100 ? View.GONE : View.VISIBLE);
+                }
             }
             @Override public void onReceivedTitle(WebView view, String pageTitle) {
-                title.setText(pageTitle == null ? "Браузер" : pageTitle);
+                int index = tabs.indexOf(view);
+                if (index >= 0) {
+                    tabTitles.set(index, pageTitle == null ? "Вкладка" : pageTitle);
+                    refreshTabs();
+                }
+                if (view == current()) title.setText(pageTitle == null ? "Браузер" : pageTitle);
             }
         });
         web.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
@@ -223,6 +271,67 @@ public final class LiastralexBrowserActivity extends Activity {
                 Toast.makeText(this, "Не удалось начать загрузку", Toast.LENGTH_LONG).show();
             }
         });
+        return web;
+    }
+
+    private void addTab(String url) {
+        if (tabs.size() >= MAX_TABS) {
+            Toast.makeText(this, "Достигнут лимит вкладок: " + MAX_TABS, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        WebView web = createWebView();
+        tabs.add(web);
+        tabTitles.add("Новая вкладка");
+        webContainer.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        showTab(tabs.size() - 1);
+        if (url == null || url.trim().isEmpty()) navigate("https://www.google.com/");
+        else navigate(url);
+    }
+
+    private void showTab(int index) {
+        if (index < 0 || index >= tabs.size()) return;
+        activeTab = index;
+        for (int i = 0; i < tabs.size(); i++) {
+            tabs.get(i).setVisibility(i == index ? View.VISIBLE : View.GONE);
+        }
+        WebView web = current();
+        if (web != null) {
+            address.setText(web.getUrl() == null ? "" : web.getUrl());
+            title.setText(web.getTitle() == null ? "Браузер" : web.getTitle());
+            progress.setVisibility(View.GONE);
+        }
+        refreshTabs();
+    }
+
+    private void refreshTabs() {
+        if (tabStrip == null) return;
+        tabStrip.removeAllViews();
+        for (int i = 0; i < tabs.size(); i++) {
+            final int index = i;
+            String label = tabTitles.get(i);
+            if (label.length() > 13) label = label.substring(0, 12) + "…";
+            Button tab = button((i == activeTab ? "● " : "") + label);
+            tab.setOnClickListener(v -> showTab(index));
+            tabStrip.addView(tab, new LinearLayout.LayoutParams(dp(112), dp(38)));
+        }
+    }
+
+    private void closeCurrentTab() {
+        if (activeTab < 0 || activeTab >= tabs.size()) return;
+        WebView removed = tabs.remove(activeTab);
+        tabTitles.remove(activeTab);
+        webContainer.removeView(removed);
+        removed.stopLoading();
+        removed.destroy();
+        if (tabs.isEmpty()) {
+            addTab(null);
+        } else {
+            showTab(Math.min(activeTab, tabs.size() - 1));
+        }
+    }
+
+    private WebView current() {
+        return activeTab >= 0 && activeTab < tabs.size() ? tabs.get(activeTab) : null;
     }
 
     private void submitAddress() {
@@ -234,6 +343,8 @@ public final class LiastralexBrowserActivity extends Activity {
     }
 
     private void navigate(String raw) {
+        WebView web = current();
+        if (web == null) return;
         String value = raw.trim();
         Uri parsed = Uri.parse(value.contains("://") ? value : "https://" + value);
         String scheme = parsed.getScheme() == null ? "" : parsed.getScheme().toLowerCase(Locale.ROOT);
@@ -249,10 +360,14 @@ public final class LiastralexBrowserActivity extends Activity {
         }
     }
 
+    private String hostOf(String url) {
+        try { String host = Uri.parse(url).getHost(); return host == null ? "Вкладка" : host; }
+        catch (Exception e) { return "Вкладка"; }
+    }
+
     private void openExternal(Uri uri) {
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, uri));
-        } catch (Exception e) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
+        catch (Exception e) {
             Toast.makeText(this, "Для этой ссылки нет подходящего приложения", Toast.LENGTH_SHORT).show();
         }
     }
@@ -262,23 +377,32 @@ public final class LiastralexBrowserActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        WebView web = current();
         if (web != null && web.canGoBack()) web.goBack();
+        else if (tabs.size() > 1) closeCurrentTab();
         else super.onBackPressed();
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {
-        if (web != null) web.saveState(out);
+        out.putInt("tabCount", tabs.size());
+        out.putInt("activeTab", activeTab);
+        for (int i = 0; i < tabs.size(); i++) {
+            Bundle state = new Bundle();
+            tabs.get(i).saveState(state);
+            state.putString("title", tabTitles.get(i));
+            out.putBundle("tab_" + i, state);
+        }
         super.onSaveInstanceState(out);
     }
 
     @Override protected void onDestroy() {
-        if (web != null) {
+        for (WebView web : tabs) {
             web.stopLoading();
             web.setWebChromeClient(null);
             web.setWebViewClient(null);
             web.destroy();
-            web = null;
         }
+        tabs.clear();
         super.onDestroy();
     }
 }
