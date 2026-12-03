@@ -11,7 +11,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
-import android.view.inputmethod.InputMethodManager;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -642,6 +641,23 @@ public final class LiastralexBrowserActivity extends Activity {
 
     private int dp(int value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    @Override protected void onPause() {
+        // Pause every tab while the browser is not visible to reduce background work.
+        for (WebView web : tabs) {
+            web.onPause();
+        }
+        WebView.pauseTimers();
+        super.onPause();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        WebView.resumeTimers();
+        for (WebView web : tabs) {
+            web.onResume();
+        }
     }
 
     @Override public void onBackPressed() {
