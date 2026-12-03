@@ -70,6 +70,15 @@ public final class MainActivity extends Activity {
         gp.topMargin = dp(30);
         root.addView(greeting, gp);
 
+        ImageView heroArt = new ImageView(this);
+        heroArt.setImageResource(R.drawable.liastralex_hero);
+        heroArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        heroArt.setBackground(round(PANEL_ALT, 24));
+        heroArt.setClipToOutline(true);
+        LinearLayout.LayoutParams artParams = params(-1, 220);
+        artParams.topMargin = dp(14);
+        root.addView(heroArt, artParams);
+
         LinearLayout hero = new LinearLayout(this);
         hero.setOrientation(LinearLayout.VERTICAL);
         hero.setPadding(dp(22), dp(24), dp(22), dp(22));
