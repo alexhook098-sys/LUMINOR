@@ -36,8 +36,10 @@ public final class MainActivity extends Activity {
 
         Button check = new Button(this); check.setText("CHECK NODES"); check.setOnClickListener(v -> checkNodes());
         Button test = new Button(this); test.setText("TEST DISTRIBUTION"); test.setOnClickListener(v -> testTask());
+        Button browser = new Button(this); browser.setText("OPEN LIASTRALEX BROWSER");
+        browser.setOnClickListener(v -> startActivity(new Intent(this, com.astra.sirius.browser.LiastralexBrowserActivity.class)));
 
-        root.addView(title); root.addView(sub); root.addView(status); root.addView(check); root.addView(test);
+        root.addView(title); root.addView(sub); root.addView(status); root.addView(check); root.addView(test); root.addView(browser);
         setContentView(root); checkNodes();
     }
 
